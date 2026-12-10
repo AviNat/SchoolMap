@@ -202,10 +202,24 @@ var GOVMAP_TOKEN = "";
   $("tableBox").addEventListener("keydown", function (e) { var tr = e.target.closest("[data-c]"); if (tr && e.key === "Enter") go(Number(tr.getAttribute("data-c"))); });
 
   ["school", "spec"].forEach(function (id) {
-    $(id).addEventListener("change", function () { run(true); });
-    $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") run(true); });
+    var el = $(id), hint = el.placeholder, saved = "";
+    el.addEventListener("change", function () { saved = ""; run(true); });
+    el.addEventListener("keydown", function (e) { if (e.key === "Enter") { saved = ""; run(true); } });
+    /* a datalist only offers options that match the text in the field: on focus the value moves to the
+       placeholder so the whole list opens; if nothing new is chosen it comes back on blur */
+    el.addEventListener("focus", function () {
+      if (!el.value) return;
+      saved = el.value; el.placeholder = saved; el.value = "";
+    });
+    el.addEventListener("blur", function () {
+      if (!el.value && saved) el.value = saved;
+      saved = ""; el.placeholder = hint;
+    });
   });
-  $("school").addEventListener("input", function () { showCard(ix.schools.get(Core.parseSchool($("school").value))); });
+  $("school").addEventListener("input", function () {
+    var s = ix.schools.get(Core.parseSchool($("school").value));
+    if (s || $("school").value) showCard(s);   // an empty field while choosing keeps the card
+  });
   $("match").addEventListener("change", function () { run(true); });
 
   /* ---- copy */
