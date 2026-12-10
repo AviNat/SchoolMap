@@ -56,9 +56,15 @@
 
   /* schools that teach spec and equal the school on every key in keys. A key the school has no value for
      (e.g. סוג מוסד of a school without specializations) is not checked and is returned in skipped.
+     Without a school (schoolCode 0 / empty): every school that teaches spec, keys ignored, school null.
      -> { school, spec, matches: [{ school, grades }], self: grades or null, skipped: [keys], error } */
   function find(ix, schoolCode, specCode, keys) {
     var school = ix.schools.get(Number(schoolCode)), spec = ix.specs.get(String(specCode));
+    if (!schoolCode) {
+      if (!spec) return { error: "spec" };
+      return { school: null, spec: spec, self: null, skipped: [], matches: spec.m.filter(function (m) { return ix.schools.has(m[0]); })
+        .map(function (m) { return { school: ix.schools.get(m[0]), grades: m[1] || "" }; }) };
+    }
     if (!school) return { error: "school" };
     if (!spec) return { error: "spec", school: school };
     var skipped = keys.filter(function (k) { return !school[k]; });

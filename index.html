@@ -170,7 +170,10 @@ var GOVMAP_TOKEN = "";
     if (ix.specs.has(specCode) && $("major").value !== Core.major(specCode)) { $("major").value = Core.major(specCode); fillSpecs(); }
     showCard(school);
     $("actions").hidden = true; $("tableBox").innerHTML = ""; $("missing").textContent = ""; last = null;
-    if (!code || !specCode) { $("status").textContent = "יש לבחור מוסד והתמחות"; View.show([]); return; }
+    /* without a school the attributes are not used */
+    [].forEach.call($("match").querySelectorAll("input"), function (c) { c.disabled = !code; });
+    $("match").title = code ? "" : "בלי מוסד מוצגים כל בתי הספר עם ההתמחות";
+    if (!specCode) { $("status").textContent = code ? "יש לבחור התמחות" : "יש לבחור התמחות, ואם רוצים גם מוסד"; View.show([]); return; }
     var r = Core.find(ix, code, specCode, keys);
     if (r.error === "school") { $("status").innerHTML = '<span class="err">סמל המוסד ' + code + " לא נמצא</span>"; View.show([]); return; }
     if (r.error === "spec") { $("status").innerHTML = '<span class="err">קוד ההתמחות ' + esc(specCode) + " לא נמצא</span>"; View.show([]); return; }
@@ -179,10 +182,10 @@ var GOVMAP_TOKEN = "";
 
     var names = function (ks) { return Core.ATTRS.filter(function (a) { return ks.indexOf(a.key) >= 0; }).map(function (a) { return a.label; }).join(", "); };
     var used = keys.filter(function (k) { return r.skipped.indexOf(k) < 0; });
-    var label = used.length ? "עם אותם " + names(used) : "בלי תנאי על מאפייני המוסד";
+    var label = !code ? "כל בתי הספר (לא נבחר מוסד)" : used.length ? "עם אותם " + names(used) : "בלי תנאי על מאפייני המוסד";
     $("status").textContent = r.matches.length + " בתי ספר עם ההתמחות " + r.spec.n + " (" + ix.majorName(Core.major(r.spec.c)) + "), " + label +
       (r.skipped.length ? ". " + names(r.skipped) + " של המוסד לא ידוע, ולכן לא נבדק" : "") +
-      (r.self == null ? ". המוסד שנבחר (באדום) לא מלמד את ההתמחות" : "");
+      (code && r.self == null ? ". המוסד שנבחר (באדום) לא מלמד את ההתמחות" : "");
     $("actions").hidden = false;
 
     var rows = r.matches.slice().sort(function (a, b) { return (a.school.c === code ? -1 : b.school.c === code ? 1 : 0) ||
@@ -195,7 +198,7 @@ var GOVMAP_TOKEN = "";
 
     /* the map: the matches, and the chosen school even if it does not teach the specialization */
     var pts = r.matches.map(function (m) { return m.school; });
-    if (r.self == null || pts.indexOf(r.school) < 0) pts = [r.school].concat(pts.filter(function (s) { return s !== r.school; }));
+    if (r.school && (r.self == null || pts.indexOf(r.school) < 0)) pts = [r.school].concat(pts.filter(function (s) { return s !== r.school; }));
     var onMap = pts.filter(function (s) { return s.x != null; }), off = pts.filter(function (s) { return s.x == null; });
     $("missing").textContent = off.length ? "בלי מיקום, לא על המפה: " + off.map(function (s) { return s.c; }).join(", ") : "";
     /* the chosen school last, so it is drawn on top of the others */
