@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>בתי ספר לפי התמחות</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --bg: #f3f6f8; --panel: #fff; --fg: #1d2b36; --muted: #5d6b77; --line: #cfd8e0; --accent: #1565c0; --sel: #d32f2f; --warn: #b3261e; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.45 Arial, Helvetica, sans-serif; color: var(--fg); background: var(--bg); display: flex; }
+  #side { width: 380px; max-width: 100%; height: 100%; overflow: auto; background: var(--panel); border-left: 1px solid var(--line);
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+  #map { flex: 1; height: 100%; min-width: 0; position: relative; }
+  h1 { font-size: 19px; margin: 0; color: var(--accent); }
+  h2 { font-size: 14px; margin: 0 0 6px; }
+  .src, .hint { color: var(--muted); font-size: 12px; }
+  section { border-top: 1px solid var(--line); padding-top: 10px; }
+  label { cursor: pointer; }
+  .chips .mj { font-size: 12px; color: var(--muted); align-self: center; }
+  .chips .mj:not(:first-child) { margin-inline-start: 6px; }
+  select, input[type=text] { font: inherit; border: 1px solid #8aa0b4; border-radius: 6px; padding: 5px 7px; width: 100%; background: #fff; color: var(--fg); }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { font: inherit; font-size: 13px; border: 1px solid #8aa0b4; background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; color: var(--fg); }
+  button:hover { background: #eaf2fb; }
+  .card { margin-top: 6px; padding: 6px 8px; background: #f7fafc; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+  .card b { color: var(--accent); }
+  .card .attrs { color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .chips button { font-size: 12px; padding: 1px 7px; border-radius: 10px; }
+  .chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .match { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .match label { display: flex; gap: 4px; align-items: center; }
+  .match .v { color: var(--muted); font-size: 12px; }
+  .status { font-weight: bold; }
+  .err { color: var(--warn); }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 6px; }
+  th, td { text-align: right; padding: 3px 4px; border-bottom: 1px solid #eef2f5; vertical-align: top; }
+  th { color: var(--muted); font-weight: normal; position: sticky; top: 0; background: var(--panel); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr:focus { background: #eaf2fb; outline: none; }
+  tr.self td:first-child { border-right: 3px solid var(--sel); }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #tableBox { max-height: 360px; overflow: auto; }
+  .missing { color: var(--warn); font-size: 13px; }
+  #mapMsg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 20px;
+    color: var(--muted); background: #eef2f5; z-index: 500; }
+  .leaflet-popup-content { direction: rtl; text-align: right; font: 13px/1.5 Arial, Helvetica, sans-serif; }
+  .leaflet-popup-content b { color: var(--accent); }
+  @media (max-width: 760px) { body { flex-direction: column; } #side { width: 100%; height: auto; max-height: 55%; border-left: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<aside id="side">
+  <div>
+    <h1>בתי ספר לפי התמחות</h1>
+    <div class="src" id="src"></div>
+  </div>
+
+  <section>
+    <h2><label for="school">מוסד</label></h2>
+    <input type="text" id="school" list="schoolList" autocomplete="off" placeholder="סמל מוסד או חלק מהשם">
+    <datalist id="schoolList"></datalist>
+    <div id="schoolCard"></div>
+  </section>
+
+  <section>
+    <h2><label for="major">מגמה</label></h2>
+    <select id="major"></select>
+    <h2 style="margin-top:8px"><label for="spec">התמחות</label></h2>
+    <input type="text" id="spec" list="specList" autocomplete="off" placeholder="קוד התמחות או חלק מהשם">
+    <datalist id="specList"></datalist>
+    <div class="hint">אפשר גם ללחוץ על התמחות ברשימת ההתמחויות של המוסד.</div>
+  </section>
+
+  <section>
+    <h2>אותם מאפיינים כמו המוסד</h2>
+    <div class="match" id="match"></div>
+  </section>
+
+  <section>
+    <div class="status" id="status" aria-live="polite"></div>
+    <div class="row" id="actions" hidden>
+      <button type="button" id="copyLink">העתקת קישור לחיפוש</button>
+      <button type="button" id="copyCodes">העתקת סמלי המוסד</button>
+      <span class="hint" id="copyMsg"></span>
+    </div>
+    <div id="tableBox"></div>
+    <div class="missing" id="missing"></div>
+  </section>
+</aside>
+<div id="map"><div id="mapMsg"></div></div>
+
+<script>
+/* ---- settings ----
+   GOVMAP_TOKEN: the govmap API token. It is tied to the domain of this page (api.govmap.gov.il/docs/intro).
+   While it is empty the page shows an OpenStreetMap (Leaflet) map instead. ?map=leaflet / ?map=govmap overrides. */
+var GOVMAP_TOKEN = "";
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="specs-data.js"></script>
+<script src="specs-core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var Core = window.SpecsCore, DATA = window.SPECS_DATA;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  if (!DATA) { $("status").innerHTML = '<span class="err">חסר הקובץ specs-data.js: יש להריץ את build-specs-data.mjs</span>'; return; }
+  var ix = Core.index(DATA);
+  $("src").textContent = "שנת הנתונים " + (DATA.year || "?") + " · עודכן " + DATA.built + " · " +
+    DATA.schools.length.toLocaleString("he-IL") + " מוסדות · " + DATA.specs.length + " התמחויות";
+
+  /* ---- lists to choose from */
+  var schoolLabel = function (s) { return s.c + " – " + s.n + (s.t ? " (" + s.t + ")" : ""); };
+  var specLabel = function (sp) { return sp.c + " – " + sp.n; };
+  $("schoolList").innerHTML = DATA.schools.map(function (s) { return '<option value="' + esc(schoolLabel(s)) + '">'; }).join("");
+  /* majors: choosing one narrows the specialization list */
+  $("major").innerHTML = '<option value="">כל המגמות</option>' + Array.from(ix.majors.keys()).map(function (mj) {
+    return '<option value="' + esc(mj) + '">' + esc(Core.majorName(mj)) + " (" + ix.majors.get(mj).length + ")</option>";
+  }).join("");
+  function fillSpecs() {
+    var mj = $("major").value, list = mj ? ix.majors.get(mj) || [] : DATA.specs;
+    $("specList").innerHTML = list.map(function (sp) { return '<option value="' + esc(specLabel(sp)) + '">'; }).join("");
+  }
+  fillSpecs();
+  $("major").addEventListener("change", function () {
+    var cur = Core.parseSpec($("spec").value);
+    if (cur && $("major").value && Core.major(cur) !== $("major").value) $("spec").value = "";
+    fillSpecs();
+    if (!$("spec").value) run(true);
+  });
+
+  $("match").innerHTML = Core.ATTRS.map(function (a) {
+    return '<label><input type="checkbox" value="' + a.key + '"' + (a.on ? " checked" : "") + ">" + a.label +
+      ' <span class="v" data-v="' + a.key + '"></span></label>';
+  }).join("");
+  function keysOn() { return [].filter.call($("match").querySelectorAll("input"), function (c) { return c.checked; }).map(function (c) { return c.value; }); }
+  function setKeys(keys) { [].forEach.call($("match").querySelectorAll("input"), function (c) { c.checked = keys.indexOf(c.value) >= 0; }); }
+
+  /* ---- the chosen school's card: attributes + its specializations */
+  function showCard(school) {
+    [].forEach.call($("match").querySelectorAll("[data-v]"), function (el) {
+      var v = school && school[el.getAttribute("data-v")]; el.textContent = v ? "(" + v + ")" : "";
+    });
+    if (!school) { $("schoolCard").innerHTML = ""; return; }
+    var specs = ix.bySchool.get(school.c) || [], cur = Core.parseSpec($("spec").value);
+    $("schoolCard").innerHTML = '<div class="card"><b>' + esc(school.n) + "</b> · " + esc(school.t || "") +
+      '<div class="attrs">' + [school.g, school.p, school.k].filter(Boolean).map(esc).join(" · ") + "</div>" +
+      (specs.length ? '<div class="chips">' + specs.slice().sort(function (a, b) { return a.c < b.c ? -1 : a.c > b.c ? 1 : 0; })
+        .map(function (sp, i, all) {
+          var mj = Core.major(sp.c), head = i === 0 || Core.major(all[i - 1].c) !== mj;
+          return (head ? '<span class="mj">' + esc(Core.majorName(mj)) + ":</span>" : "") +
+            '<button type="button" data-spec="' + esc(sp.c) + '"' + (sp.c === cur ? ' class="on"' : "") + ' title="' + esc(sp.c) + '">' + esc(sp.n) + "</button>";
+        }).join("") + "</div>" : '<div class="attrs">אין התמחויות רשומות למוסד הזה</div>') + "</div>";
+  }
+  $("schoolCard").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-spec]"); if (!b) return;
+    $("spec").value = specLabel(ix.specs.get(b.getAttribute("data-spec"))); run(true);
+  });
+
+  /* ---- search */
+  var last = null;
+  function run(push) {
+    var code = Core.parseSchool($("school").value), specCode = Core.parseSpec($("spec").value), keys = keysOn();
+    var school = ix.schools.get(code);
+    if (ix.specs.has(specCode) && $("major").value !== Core.major(specCode)) { $("major").value = Core.major(specCode); fillSpecs(); }
+    showCard(school);
+    $("actions").hidden = true; $("tableBox").innerHTML = ""; $("missing").textContent = ""; last = null;
+    if (!code || !specCode) { $("status").textContent = "יש לבחור מוסד והתמחות"; View.show([]); return; }
+    var r = Core.find(ix, code, specCode, keys);
+    if (r.error === "school") { $("status").innerHTML = '<span class="err">סמל המוסד ' + code + " לא נמצא</span>"; View.show([]); return; }
+    if (r.error === "spec") { $("status").innerHTML = '<span class="err">קוד ההתמחות ' + esc(specCode) + " לא נמצא</span>"; View.show([]); return; }
+    last = r;
+    if (push) history.replaceState(null, "", "?" + Core.writeQuery({ school: code, spec: specCode, keys: keys }));
+
+    var label = keys.length ? "עם אותם " + Core.ATTRS.filter(function (a) { return keys.indexOf(a.key) >= 0; }).map(function (a) { return a.label; }).join(", ") : "בלי תנאי על מאפייני המוסד";
+    $("status").textContent = r.matches.length + " בתי ספר עם ההתמחות " + r.spec.n + " (" + Core.majorName(Core.major(r.spec.c)) + "), " + label +
+      (r.self == null ? " (המוסד שנבחר לא מלמד את ההתמחות)" : "");
+    $("actions").hidden = false;
+
+    var rows = r.matches.slice().sort(function (a, b) { return (a.school.c === code ? -1 : b.school.c === code ? 1 : 0) ||
+      (a.school.t || "").localeCompare(b.school.t || "", "he") || a.school.n.localeCompare(b.school.n, "he"); });
+    $("tableBox").innerHTML = rows.length ? "<table><thead><tr><th>מוסד</th><th>יישוב</th><th>סמל</th><th>כיתות</th></tr></thead><tbody>" +
+      rows.map(function (m) {
+        return '<tr tabindex="0" data-c="' + m.school.c + '"' + (m.school.c === code ? ' class="self"' : "") + "><td>" + esc(m.school.n) +
+          "</td><td>" + esc(m.school.t || "") + '</td><td class="num">' + m.school.c + '</td><td class="num">' + esc(m.grades) + "</td></tr>";
+      }).join("") + "</tbody></table>" : "";
+
+    /* the map: the matches, and the chosen school even if it does not teach the specialization */
+    var pts = r.matches.map(function (m) { return m.school; });
+    if (r.self == null || pts.indexOf(r.school) < 0) pts = [r.school].concat(pts.filter(function (s) { return s !== r.school; }));
+    var onMap = pts.filter(function (s) { return s.x != null; }), off = pts.filter(function (s) { return s.x == null; });
+    $("missing").textContent = off.length ? "בלי מיקום, לא על המפה: " + off.map(function (s) { return s.c; }).join(", ") : "";
+    View.show(onMap.map(function (s) { return { s: s, sel: s.c === code }; }));
+  }
+  function go(c) { var s = ix.schools.get(c); if (s && s.x != null) View.focus(s); }
+  $("tableBox").addEventListener("click", function (e) { var tr = e.target.closest("[data-c]"); if (tr) go(Number(tr.getAttribute("data-c"))); });
+  $("tableBox").addEventListener("keydown", function (e) { var tr = e.target.closest("[data-c]"); if (tr && e.key === "Enter") go(Number(tr.getAttribute("data-c"))); });
+
+  ["school", "spec"].forEach(function (id) {
+    $(id).addEventListener("change", function () { run(true); });
+    $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") run(true); });
+  });
+  $("school").addEventListener("input", function () { showCard(ix.schools.get(Core.parseSchool($("school").value))); });
+  $("match").addEventListener("change", function () { run(true); });
+
+  /* ---- copy */
+  function copy(text, msg) {
+    function done() { $("copyMsg").textContent = msg; setTimeout(function () { $("copyMsg").textContent = ""; }, 2500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    function fallback() { var t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); done(); } catch (e) { $("copyMsg").textContent = "ההעתקה נכשלה"; } t.remove(); }
+  }
+  $("copyLink").addEventListener("click", function () { copy(location.href, "הקישור הועתק"); });
+  $("copyCodes").addEventListener("click", function () {
+    if (last) copy(last.matches.map(function (m) { return m.school.c; }).join(","), "הועתקו " + last.matches.length + " סמלים");
+  });
+
+  /* ---- maps: govmap (with a token) or Leaflet. Both offer init() -> Promise, show(points), focus(school) */
+  function bubbleRows(s) { return [["סמל מוסד", s.c], ["מגזר", s.g || "-"], ["פיקוח", s.p || "-"]]; }
+
+  var LeafletMap = {
+    init: function () {
+      this.map = L.map("map", { preferCanvas: true }).setView([31.6, 34.95], 8);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(this.map);
+      this.layer = L.layerGroup().addTo(this.map); this.markers = {};
+      return Promise.resolve();
+    },
+    show: function (pts) {
+      var self = this; this.layer.clearLayers(); this.markers = {};
+      pts.forEach(function (p) {
+        var s = p.s;
+        var m = L.circleMarker([s.lat, s.lng], { radius: p.sel ? 9 : 6, weight: 1.5, color: "#fff",
+          fillColor: p.sel ? "#d32f2f" : "#1565c0", fillOpacity: 0.95 })
+          .bindTooltip(s.n, { direction: "top" })
+          .bindPopup("<b>" + esc(s.n) + "</b><br>" + bubbleRows(s).map(function (r) { return r[0] + ": " + esc(r[1]); }).join("<br>"));
+        m.addTo(self.layer); self.markers[s.c] = m;
+      });
+      if (pts.length === 1) this.map.setView([pts[0].s.lat, pts[0].s.lng], 13);
+      else if (pts.length) this.map.fitBounds(L.latLngBounds(pts.map(function (p) { return [p.s.lat, p.s.lng]; })).pad(0.1), { maxZoom: 14 });
+    },
+    focus: function (s) { var m = this.markers[s.c]; if (!m) return; this.map.setView(m.getLatLng(), Math.max(this.map.getZoom(), 14)); m.openPopup(); }
+  };
+
+  var GovMap = {
+    init: function () {
+      return new Promise(function (resolve, reject) {
+        var sc = document.createElement("script");
+        sc.src = "https://www.govmap.gov.il/govmap/api/govmap.api.js";
+        sc.onerror = function () { reject(new Error("govmap.api.js did not load")); };
+        sc.onload = function () {
+          govmap.createMap("map", { token: GOVMAP_TOKEN, layers: [], showXY: false, identifyOnClick: false,
+            layersMode: 4, zoomButtons: true, onLoad: function () { resolve(); },
+            onError: function (e) { reject(new Error("govmap: " + (e && e.message || e))); } });
+        };
+        document.head.appendChild(sc);
+      });
+    },
+    icon: function (name) { return { url: new URL(name, location.href).href, width: 16, height: 16 }; },
+    show: function (pts) {
+      this.pts = pts;
+      if (!pts.length) { govmap.clearGeometriesByName(this.names || []); this.names = []; return; }
+      this.names = pts.map(function (p) { return "s" + p.s.c; });
+      govmap.displayGeometries({
+        wkts: pts.map(function (p) { return "POINT(" + p.s.x + " " + p.s.y + ")"; }),
+        names: this.names,
+        geometryType: govmap.geometryType.POINT,
+        defaultSymbol: this.icon("dot-blue.svg"),
+        symbols: pts.map(function (p) { return GovMap.icon(p.sel ? "dot-red.svg" : "dot-blue.svg"); }),
+        clearExisting: true,
+        data: {
+          tooltips: pts.map(function (p) { return p.s.n; }),
+          headers: pts.map(function (p) { return p.s.n; }),
+          bubbleHTML: "<div dir='rtl' style='text-align:right'>סמל מוסד: {0}<br>מגזר: {1}<br>פיקוח: {2}</div>",
+          bubbleHTMLParameters: pts.map(function (p) { return bubbleRows(p.s).map(function (r) { return esc(r[1]); }); })
+        }
+      });
+      /* govmap has no "zoom to these points": zoom to the centre at a level from the spread (levels 0-10) */
+      var xs = pts.map(function (p) { return p.s.x; }), ys = pts.map(function (p) { return p.s.y; });
+      var span = Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys), 1);
+      var level = pts.length === 1 ? 8 : Math.max(0, Math.min(9, Math.round(10 - Math.log(span / 400) / Math.LN2)));
+      govmap.zoomToXY({ x: (Math.max.apply(null, xs) + Math.min.apply(null, xs)) / 2,
+        y: (Math.max.apply(null, ys) + Math.min.apply(null, ys)) / 2, level: level, marker: false });
+    },
+    focus: function (s) { govmap.zoomToXY({ x: s.x, y: s.y, level: 9, marker: false }); }
+  };
+
+  var want = new URLSearchParams(location.search).get("map");
+  /* View: the map in use. Points sent before it is ready wait for it */
+  var impl = (want === "govmap" || (GOVMAP_TOKEN && want !== "leaflet")) ? GovMap : LeafletMap;
+  var ready = false, pending = [];
+  var View = {
+    show: function (pts) { if (ready) impl.show(pts); else pending = pts; },
+    focus: function (s) { if (ready) impl.focus(s); }
+  };
+  impl.init().then(function () { ready = true; impl.show(pending); }, function (e) {
+    $("mapMsg").style.display = "flex";
+    $("mapMsg").textContent = "המפה לא נטענה: " + e.message + (impl === GovMap ? ". אפשר לנסות ?map=leaflet" : "");
+  });
+
+  /* ---- start: parameters in the address */
+  var q = Core.readQuery(location.search);
+  if (q.keys) setKeys(q.keys);
+  if (q.school) { var s0 = ix.schools.get(q.school); $("school").value = s0 ? schoolLabel(s0) : q.school; }
+  if (q.spec) { var sp0 = ix.specs.get(q.spec); $("spec").value = sp0 ? specLabel(sp0) : q.spec; }
+  run(false);
+  window.specSearch = { ix: ix, run: run, last: function () { return last; } };   // for checks
+})();
+</script>
+</body>
+</html>

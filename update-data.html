@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>עדכון נתוני בתי הספר</title>
+<style>
+  :root { --bg: #f3f6f8; --panel: #fff; --fg: #1d2b36; --muted: #5d6b77; --line: #cfd8e0; --accent: #1565c0; --ok: #2e7d32; --warn: #b3261e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 Arial, Helvetica, sans-serif; color: var(--fg); background: var(--bg); }
+  main { max-width: 760px; margin: 24px auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px 22px; }
+  h1 { font-size: 21px; margin: 0 0 4px; color: var(--accent); }
+  .muted { color: var(--muted); font-size: 13px; }
+  ol.steps { padding-inline-start: 20px; }
+  ol.steps > li { margin: 14px 0; }
+  .file { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+  .file .name { color: var(--muted); font-size: 13px; }
+  button { font: inherit; border: 1px solid #8aa0b4; background: #fff; border-radius: 6px; padding: 5px 14px; cursor: pointer; color: var(--fg); }
+  button:hover:not(:disabled) { background: #eaf2fb; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover:not(:disabled) { background: #0d4f9a; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #result { margin-top: 6px; }
+  .summary { font-weight: bold; color: var(--ok); }
+  .error { color: var(--warn); white-space: pre-wrap; font-weight: bold; }
+  .report { margin: 8px 0 0; padding: 8px 12px 8px 8px; background: #fff8e1; border: 1px solid #f0d68a; border-radius: 6px; font-size: 14px; }
+  .report ul { margin: 4px 0 0; padding-inline-start: 20px; }
+  .save { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  code { background: #eef2f5; padding: 0 4px; border-radius: 3px; direction: ltr; unicode-bidi: embed; }
+</style>
+</head>
+<body>
+<main>
+  <h1>עדכון נתוני בתי הספר</h1>
+  <div class="muted">הדף בונה את קובץ הנתונים <code>specs-data.js</code> של אתר החיפוש משני קובצי האקסל.
+    העיבוד נעשה בדפדפן בלבד: הקבצים לא נשלחים לשום מקום.</div>
+
+  <ol class="steps">
+    <li>
+      <label for="specFile"><b>קובץ ההתמחויות</b></label> <span class="muted">(שורה לכל מוסד והתמחות)</span>
+      <div class="file"><input type="file" id="specFile" accept=".xlsx"></div>
+    </li>
+    <li>
+      <label for="locFile"><b>קובץ המיקומים</b></label> <span class="muted">(שורה לכל מוסד, עם קו רוחב וקו אורך)</span>
+      <div class="file"><input type="file" id="locFile" accept=".xlsx"></div>
+    </li>
+    <li>
+      <button type="button" class="primary" id="build" disabled>בניית קובץ הנתונים</button>
+      <div id="result" aria-live="polite"></div>
+    </li>
+    <li id="saveStep" hidden>
+      <b>שמירה</b>
+      <div class="save">
+        <button type="button" id="save">שמירת specs-data.js...</button>
+        <span class="muted" id="saveMsg"></span>
+      </div>
+      <div class="muted" style="margin-top:6px">יש לשמור את הקובץ בתיקיית האתר, במקום הקובץ הקיים, ולהעלות אותו ל-GitHub.
+        אחר כך אפשר לפתוח את <a href="index.html">דף החיפוש</a> ולבדוק.</div>
+    </li>
+  </ol>
+
+  <details class="muted">
+    <summary>אילו עמודות צריכות להיות בקבצים</summary>
+    <p><b>קובץ ההתמחויות</b> - חובה: סמל מוסד, שם מוסד, מגזר, פיקוח, קוד ההתמחות, ההתמחות.
+      בשימוש אם קיימות: שנה, שם ישוב, מחוז תקשוב, סוג מוסד, 10, 11, 12.</p>
+    <p><b>קובץ המיקומים</b> - חובה: סמל מוסד, שם, קו רוחב, קו אורך.
+      בשימוש אם קיימות: יישוב, מחוז, מגזר, פיקוח, מעמד, שלב, סוג.</p>
+    <p>שמות העמודות בשורה הראשונה, בגיליון הראשון. הסדר לא משנה ועמודות נוספות לא מפריעות.
+      אם יש בקובץ ההתמחויות כמה שנים, נלקחת השנה האחרונה. שמות מנהלים ומפקחים, טלפונים וכתובות לא נכנסים לקובץ הנתונים.</p>
+  </details>
+</main>
+
+<script src="specs-build-core.js"></script>
+<script>
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var text = null;
+
+  if (typeof DecompressionStream === "undefined") {
+    $("result").innerHTML = '<div class="error">הדפדפן הזה ישן מדי. יש להשתמש בגרסה עדכנית של Chrome, Edge, Firefox או Safari.</div>';
+    return;
+  }
+  function inflateRaw(bytes) {
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Response(stream).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  function readFile(input) {
+    return input.files[0].arrayBuffer().then(function (b) { return SpecsBuild.readXlsx(new Uint8Array(b), inflateRaw); });
+  }
+  function ready() {
+    $("build").disabled = !($("specFile").files.length && $("locFile").files.length);
+    $("saveStep").hidden = true; $("result").innerHTML = ""; text = null;
+  }
+  $("specFile").addEventListener("change", ready);
+  $("locFile").addEventListener("change", ready);
+
+  $("build").addEventListener("click", function () {
+    $("build").disabled = true; $("result").textContent = "בונה..."; $("saveStep").hidden = true;
+    Promise.all([readFile($("specFile")), readFile($("locFile"))]).then(function (sheets) {
+      var r = SpecsBuild.build(sheets[0], sheets[1]);
+      text = SpecsBuild.toJs(r.out);
+      $("result").innerHTML = '<div class="summary">' + esc(r.summary) + "</div>" +
+        (r.report.length ? '<div class="report">כדאי לבדוק (' + r.report.length + "):<ul>" +
+          r.report.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul></div>" : "");
+      $("saveStep").hidden = false; $("saveMsg").textContent = "";
+    }).catch(function (e) {
+      $("result").innerHTML = '<div class="error">' + esc(e.message || e) + "</div>";
+    }).then(function () { $("build").disabled = false; });
+  });
+
+  /* save: a "save as" dialog where the browser has one (Chrome, Edge), otherwise a download */
+  $("save").addEventListener("click", function () {
+    if (!text) return;
+    var blob = new Blob([text], { type: "text/javascript;charset=utf-8" });
+    if (window.showSaveFilePicker) {
+      window.showSaveFilePicker({ suggestedName: "specs-data.js", types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }] })
+        .then(function (h) { return h.createWritable().then(function (w) { return w.write(blob).then(function () { return w.close(); }); }); })
+        .then(function () { $("saveMsg").textContent = "נשמר."; }, function (e) { if (e.name !== "AbortError") download(blob); });
+    } else download(blob);
+  });
+  function download(blob) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "specs-data.js";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    $("saveMsg").textContent = "הקובץ ירד לתיקיית ההורדות: יש להעביר אותו לתיקיית האתר.";
+  }
+})();
+</script>
+</body>
+</html>

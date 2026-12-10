@@ -1,0 +1,5 @@
+# source Excel files stay on this computer
+data-src/
+*.xlsx
+*.xls
+~$*

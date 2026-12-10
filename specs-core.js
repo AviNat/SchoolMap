@@ -1,0 +1,87 @@
+/* The search for index.html: which schools teach a specialization and have the same attributes as a
+   chosen school. No DOM here, so it also runs in Node (tests). */
+(function (root) {
+  "use strict";
+
+  /* attributes a school can be matched on; key = field in specs-data.js */
+  var ATTRS = [
+    { key: "g", label: "מגזר", on: true },
+    { key: "p", label: "פיקוח", on: true },
+    { key: "k", label: "סוג מוסד", on: true },
+    { key: "s", label: "מעמד", on: false },
+    { key: "h", label: "שלב", on: false },
+    { key: "d", label: "מחוז", on: false }
+  ];
+
+  /* the major (מגמה) is the first two digits of the specialization code.
+     MAJOR_NAMES: names of majors by code, e.g. { "30": "..." } - fill in when there is a list; a major without a
+     name is shown as "מגמה 30". */
+  var MAJOR_NAMES = {};
+  function major(specCode) { return String(specCode).slice(0, 2); }
+  function majorName(m) { return MAJOR_NAMES[m] ? m + " – " + MAJOR_NAMES[m] : "מגמה " + m; }
+
+  function index(data) {
+    var schools = new Map(), specs = new Map(), bySchool = new Map(), majors = new Map();
+    data.schools.forEach(function (s) { schools.set(s.c, s); });
+    data.specs.forEach(function (sp) {
+      specs.set(String(sp.c), sp);
+      var mj = major(sp.c);
+      if (!majors.has(mj)) majors.set(mj, []);
+      majors.get(mj).push(sp);
+      sp.m.forEach(function (m) {
+        if (!bySchool.has(m[0])) bySchool.set(m[0], []);
+        bySchool.get(m[0]).push(sp);
+      });
+    });
+    /* majors in code order */
+    majors = new Map(Array.from(majors.keys()).sort().map(function (k) { return [k, majors.get(k)]; }));
+    return { data: data, schools: schools, specs: specs, bySchool: bySchool, majors: majors };
+  }
+
+  /* "640086", "640086 - name" or a number -> 640086 (0 if none) */
+  function parseSchool(v) { var m = String(v == null ? "" : v).match(/\d{3,7}/); return m ? Number(m[0]) : 0; }
+  /* "3010", "3010 - name" -> "3010" */
+  function parseSpec(v) { var m = String(v == null ? "" : v).trim().match(/^[0-9A-Za-z]+/); return m ? m[0] : ""; }
+
+  /* schools that teach spec and equal the school on every key in keys.
+     -> { school, spec, matches: [{ school, grades }], self: grades or null, error } */
+  function find(ix, schoolCode, specCode, keys) {
+    var school = ix.schools.get(Number(schoolCode)), spec = ix.specs.get(String(specCode));
+    if (!school) return { error: "school" };
+    if (!spec) return { error: "spec", school: school };
+    var self = null, matches = [];
+    spec.m.forEach(function (m) {
+      var s = ix.schools.get(m[0]);
+      if (!s) return;
+      if (s.c === school.c) { self = m[1] || ""; }
+      for (var i = 0; i < keys.length; i++) if ((s[keys[i]] || "") !== (school[keys[i]] || "")) return;
+      matches.push({ school: s, grades: m[1] || "" });
+    });
+    return { school: school, spec: spec, matches: matches, self: self };
+  }
+
+  /* URL query <-> state: ?school=640086&spec=3010&match=g,p,k */
+  function readQuery(search) {
+    var q = new URLSearchParams(search || "");
+    var match = q.get("match");
+    return {
+      school: parseSchool(q.get("school") || q.get("semel")),
+      spec: parseSpec(q.get("spec") || ""),
+      keys: match == null ? null : match.split(",").filter(function (k) {
+        return ATTRS.some(function (a) { return a.key === k; });
+      })
+    };
+  }
+  function writeQuery(state) {
+    var q = new URLSearchParams();
+    if (state.school) q.set("school", state.school);
+    if (state.spec) q.set("spec", state.spec);
+    var def = ATTRS.filter(function (a) { return a.on; }).map(function (a) { return a.key; }).join(",");
+    if (state.keys && state.keys.join(",") !== def) q.set("match", state.keys.join(","));
+    return q.toString();
+  }
+
+  var api = { ATTRS: ATTRS, MAJOR_NAMES: MAJOR_NAMES, major: major, majorName: majorName, index: index, find: find, parseSchool: parseSchool, parseSpec: parseSpec,
+    readQuery: readQuery, writeQuery: writeQuery };
+  if (typeof module === "object" && module.exports) module.exports = api; else root.SpecsCore = api;
+})(this);

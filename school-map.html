@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת בתי ספר על-יסודיים</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --bg: #f3f6f8; --panel: #fff; --fg: #1d2b36; --muted: #5d6b77; --line: #cfd8e0; --accent: #1565c0; --warn: #b3261e; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.45 Arial, Helvetica, sans-serif; color: var(--fg); background: var(--bg); display: flex; }
+  #side { width: 360px; max-width: 100%; height: 100%; overflow: auto; background: var(--panel); border-left: 1px solid var(--line);
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+  #map { flex: 1; height: 100%; min-width: 0; }
+  h1 { font-size: 19px; margin: 0; color: var(--accent); }
+  h2 { font-size: 14px; margin: 0 0 6px; }
+  .src { color: var(--muted); font-size: 12px; }
+  section { border-top: 1px solid var(--line); padding-top: 10px; }
+  label { cursor: pointer; }
+  .stages label { display: flex; gap: 6px; align-items: center; }
+  .stages .n { color: var(--muted); font-size: 12px; margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  button { font: inherit; font-size: 13px; border: 1px solid #8aa0b4; background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; color: var(--fg); }
+  button:hover { background: #eaf2fb; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #0d4f9a; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  input[type=text], textarea, select { font: inherit; border: 1px solid #8aa0b4; border-radius: 6px; padding: 4px 6px; width: 100%; background: #fff; color: var(--fg); }
+  textarea { direction: ltr; text-align: left; font-family: Consolas, "Courier New", monospace; font-size: 13px; resize: vertical; }
+  .status { font-weight: bold; }
+  .missing { color: var(--warn); font-size: 13px; margin-top: 4px; }
+  .missing ul { margin: 4px 0; padding-inline-start: 18px; }
+  .legend { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; font-size: 13px; }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .legend i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,.35); flex: none; }
+  .legend .n { color: var(--muted); margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+  #list { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; margin-top: 6px; }
+  #list div { padding: 4px 8px; border-bottom: 1px solid #eef2f5; cursor: pointer; }
+  #list div:hover, #list div:focus { background: #eaf2fb; outline: none; }
+  #list small { color: var(--muted); }
+  .leaflet-popup-content { direction: rtl; text-align: right; font: 13px/1.5 Arial, Helvetica, sans-serif; margin: 10px 12px; }
+  .leaflet-popup-content b.t { font-size: 14px; color: var(--accent); }
+  .leaflet-popup-content table { border-collapse: collapse; margin-top: 4px; }
+  .leaflet-popup-content td { padding: 1px 0 1px 8px; vertical-align: top; }
+  .leaflet-popup-content td:first-child { color: var(--muted); white-space: nowrap; }
+  @media (max-width: 700px) { body { flex-direction: column; } #side { width: 100%; height: auto; max-height: 50%; border-left: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<aside id="side">
+  <div>
+    <h1>מפת בתי ספר על-יסודיים</h1>
+    <div class="src" id="src"></div>
+  </div>
+
+  <section>
+    <h2>שלב החינוך</h2>
+    <div class="stages" id="stages"></div>
+    <div class="row">
+      <button type="button" id="stUpper">רק עם חטיבה עליונה</button>
+      <button type="button" id="stAll">כל השלבים</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>רשימת בתי ספר (סמלי מוסד)</h2>
+    <label for="listName">שם הרשימה, למשל המגמה:</label>
+    <input type="text" id="listName" placeholder="מגמת פיזיקה">
+    <label for="codes" style="display:block;margin-top:6px">סמלי מוסד: מדביקים מ-Excel, עמודה אחת, או מופרדים בפסיקים או ברווחים:</label>
+    <textarea id="codes" rows="5" placeholder="540070&#10;571224"></textarea>
+    <div class="row">
+      <button type="button" class="primary" id="showList">הצגת הרשימה בלבד</button>
+      <button type="button" id="showAll">כל בתי הספר</button>
+      <label><input type="file" id="file" accept=".csv,.txt" hidden><span role="button" tabindex="0" id="fileBtn" style="text-decoration:underline;color:var(--accent)">טעינה מקובץ CSV</span></label>
+    </div>
+    <div class="status" id="status" aria-live="polite"></div>
+    <div class="missing" id="missing"></div>
+  </section>
+
+  <section>
+    <h2><label for="colorBy">צביעה לפי</label></h2>
+    <select id="colorBy">
+      <option value="">צבע אחד</option>
+      <option value="g">מגזר</option>
+      <option value="p">פיקוח</option>
+      <option value="m">מחוז</option>
+      <option value="h">שלב החינוך</option>
+      <option value="k">סוג מסגרת</option>
+    </select>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section>
+    <h2>בתי הספר המוצגים</h2>
+    <input type="text" id="search" placeholder="חיפוש לפי שם, יישוב או סמל" aria-label="חיפוש ברשימה">
+    <div id="list"></div>
+    <div class="row">
+      <button type="button" id="copyCsv">העתקת הטבלה (CSV)</button>
+      <span class="src" id="copyStatus"></span>
+    </div>
+    <div class="src">הטבלה כוללת קו רוחב וקו אורך: אפשר להדביק אותה ב-Excel או לייבא ל-Google My Maps.</div>
+  </section>
+</aside>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="schools-data.js"></script>
+<script>
+(function () {
+  var STAGE = { 0: "לא רלוונטי", 1: "יסודי בלבד", 2: "חט\"ב + עליונה", 3: "חט\"ב בלבד", 4: "עליונה בלבד",
+    5: "יסודי וחט\"ב", 6: "יסודי ועליונה", 7: "יסודי, חט\"ב ועליונה", 8: "גן ילדים בלבד" };
+  var UPPER = [2, 4, 6, 7];
+  var PALETTE = ["#1565c0", "#d32f2f", "#2e7d32", "#ef6c00", "#6a1b9a", "#00838f", "#ad1457", "#5d4037",
+    "#9e9d24", "#283593", "#c62828", "#00695c", "#f9a825", "#4e342e", "#37474f", "#7b1fa2"];
+  var KEY = "schoolMap.v1";
+  var schools = window.SCHOOLS || [], other = window.OTHER_CODES || {};
+  var byCode = {};
+  schools.forEach(function (s) { byCode[s.c] = s; });
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  $("src").textContent = "משרד החינוך, data.gov.il (מוסדות חינוך), נכון ל-" + (window.SCHOOLS_DATE || "?") +
+    " · " + schools.length.toLocaleString("he-IL") + " מוסדות על-יסודיים";
+
+  /* ---- saved settings */
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { saved = {}; }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ stages: stagesOn(), name: $("listName").value, codes: $("codes").value,
+      useList: useList, colorBy: $("colorBy").value })); } catch (e) { /* storage off */ }
+  }
+
+  /* ---- stages */
+  var counts = {};
+  schools.forEach(function (s) { counts[s.h] = (counts[s.h] || 0) + 1; });
+  [2, 3, 4, 5, 6, 7].forEach(function (h) {
+    var l = document.createElement("label"), c = document.createElement("input");
+    c.type = "checkbox"; c.value = h; c.id = "st" + h;
+    c.checked = saved.stages ? saved.stages.indexOf(h) >= 0 : true;
+    c.addEventListener("change", update);
+    l.appendChild(c);
+    l.appendChild(document.createTextNode(STAGE[h]));
+    var n = document.createElement("span"); n.className = "n"; n.textContent = counts[h] || 0; l.appendChild(n);
+    $("stages").appendChild(l);
+  });
+  function stagesOn() {
+    return [].filter.call($("stages").querySelectorAll("input"), function (c) { return c.checked; }).map(function (c) { return Number(c.value); });
+  }
+  function setStages(list) { [].forEach.call($("stages").querySelectorAll("input"), function (c) { c.checked = list.indexOf(Number(c.value)) >= 0; }); update(); }
+  $("stUpper").addEventListener("click", function () { setStages(UPPER); });
+  $("stAll").addEventListener("click", function () { setStages([2, 3, 4, 5, 6, 7]); });
+
+  /* ---- the list of codes */
+  var useList = !!saved.useList;
+  $("listName").value = saved.name || "";
+  $("codes").value = saved.codes || "";
+  $("colorBy").value = saved.colorBy || "";
+  function parseCodes(text) {
+    var seen = {}, out = [];
+    (text.match(/\d{3,7}/g) || []).forEach(function (t) { var n = Number(t); if (!seen[n]) { seen[n] = true; out.push(n); } });
+    return out;
+  }
+  $("showList").addEventListener("click", function () { useList = true; update(); fitShown(); });
+  $("showAll").addEventListener("click", function () { useList = false; update(); fitShown(); });
+  $("listName").addEventListener("input", function () { update(); });
+  $("fileBtn").addEventListener("click", function () { $("file").click(); });
+  $("fileBtn").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } });
+  $("file").addEventListener("change", function () {
+    var f = $("file").files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { $("codes").value = parseCodes(String(r.result)).join("\n"); useList = true; update(); fitShown(); };
+    r.readAsText(f);
+    $("file").value = "";
+  });
+
+  /* ---- the map */
+  var map = L.map("map", { preferCanvas: true, zoomControl: true }).setView([31.6, 34.95], 8);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(map);
+  var layer = L.layerGroup().addTo(map), markers = {}, shown = [];
+
+  function popup(s) {
+    var rows = [["סמל מוסד", s.c], ["יישוב", s.t], ["רשות", s.r], ["מחוז", s.m], ["מגזר", s.g], ["פיקוח", s.p],
+      ["מעמד", s.s], ["שלב", STAGE[s.h]], ["סוג", s.k], ["דיוק המיקום", s.acc]];
+    return '<b class="t">' + esc(s.n) + "</b><table>" + rows.filter(function (r) { return r[1] !== "" && r[1] != null; })
+      .map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>" +
+      '<a href="https://www.google.com/maps?q=' + s.lat + "," + s.lng + '" target="_blank" rel="noopener">פתיחה ב-Google Maps</a>';
+  }
+  function colorOf(s, key, colors) { return key ? colors[key === "h" ? STAGE[s.h] : s[key] || "(ללא)"] : PALETTE[0]; }
+
+  function update() {
+    var st = stagesOn(), codes = useList ? parseCodes($("codes").value) : null;
+    var missing = [];
+    if (codes) {
+      shown = [];
+      codes.forEach(function (c) {
+        var s = byCode[c];
+        if (!s) missing.push([c, other[c] !== undefined ? STAGE[other[c]] + " - לא על-יסודי" : "הסמל לא נמצא בנתוני משרד החינוך"]);
+        else if (st.indexOf(s.h) < 0) missing.push([c, s.n + " - " + STAGE[s.h] + ", השלב לא מסומן"]);
+        else shown.push(s);
+      });
+    } else shown = schools.filter(function (s) { return st.indexOf(s.h) >= 0; });
+
+    /* colours */
+    var key = $("colorBy").value, colors = {}, cnt = {};
+    if (key) {
+      shown.forEach(function (s) { var v = key === "h" ? STAGE[s.h] : s[key] || "(ללא)"; cnt[v] = (cnt[v] || 0) + 1; });
+      Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; }).forEach(function (v, i) { colors[v] = PALETTE[i % PALETTE.length]; });
+    }
+    $("legend").innerHTML = key ? Object.keys(colors).map(function (v) {
+      return '<span><i style="background:' + colors[v] + '"></i>' + esc(v) + '<b class="n">' + cnt[v] + "</b></span>";
+    }).join("") : "";
+
+    layer.clearLayers(); markers = {};
+    shown.forEach(function (s) {
+      var m = L.circleMarker([s.lat, s.lng], { radius: codes ? 7 : 5, weight: 1, color: "#fff", fillColor: colorOf(s, key, colors), fillOpacity: 0.9 })
+        .bindPopup(popup(s)).bindTooltip(s.n, { direction: "top" });
+      m.addTo(layer); markers[s.c] = m;
+    });
+
+    var name = $("listName").value.trim();
+    $("status").textContent = (codes ? (name ? name + ": " : "הרשימה: ") + shown.length + " בתי ספר על המפה, מתוך " + codes.length + " סמלים"
+      : "כל בתי הספר בשלבים המסומנים: " + shown.length.toLocaleString("he-IL"));
+    $("missing").innerHTML = missing.length ? "לא מוצגים (" + missing.length + "):<ul>" + missing.map(function (m) {
+      return "<li><bdi>" + m[0] + "</bdi>: " + esc(m[1]) + "</li>"; }).join("") + "</ul>" : "";
+    renderList();
+    save();
+  }
+
+  function renderList() {
+    var q = $("search").value.trim(), box = $("list");
+    var rows = shown.filter(function (s) { return !q || s.n.indexOf(q) >= 0 || s.t.indexOf(q) >= 0 || String(s.c).indexOf(q) === 0; })
+      .slice().sort(function (a, b) { return a.t.localeCompare(b.t, "he") || a.n.localeCompare(b.n, "he"); });
+    var more = rows.length > 400 ? rows.length - 400 : 0;
+    box.innerHTML = rows.slice(0, 400).map(function (s) {
+      return '<div tabindex="0" data-c="' + s.c + '">' + esc(s.n) + " <small>· " + esc(s.t) + " · " + s.c + "</small></div>";
+    }).join("") + (more ? '<div class="src">ועוד ' + more + " - צמצמו בחיפוש</div>" : "");
+  }
+  function go(c) { var m = markers[c]; if (!m) return; map.setView(m.getLatLng(), Math.max(map.getZoom(), 14)); m.openPopup(); }
+  $("list").addEventListener("click", function (e) { var d = e.target.closest("[data-c]"); if (d) go(Number(d.getAttribute("data-c"))); });
+  $("list").addEventListener("keydown", function (e) { var d = e.target.closest("[data-c]"); if (d && e.key === "Enter") go(Number(d.getAttribute("data-c"))); });
+  $("search").addEventListener("input", renderList);
+  $("colorBy").addEventListener("change", update);
+
+  function fitShown() {
+    if (!shown.length) return;
+    map.fitBounds(L.latLngBounds(shown.map(function (s) { return [s.lat, s.lng]; })).pad(0.1), { maxZoom: 14 });
+  }
+
+  /* ---- copy the shown schools as CSV (Excel / Google My Maps) */
+  $("copyCsv").addEventListener("click", function () {
+    var head = ["סמל מוסד", "שם", "יישוב", "רשות", "מחוז", "מגזר", "פיקוח", "מעמד", "שלב", "סוג", "קו רוחב", "קו אורך"];
+    var q = function (v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var text = [head].concat(shown.map(function (s) { return [s.c, s.n, s.t, s.r, s.m, s.g, s.p, s.s, STAGE[s.h], s.k, s.lat, s.lng]; }))
+      .map(function (r) { return r.map(q).join(","); }).join("\n");
+    function done() { $("copyStatus").textContent = "הועתקו " + shown.length + " שורות"; setTimeout(function () { $("copyStatus").textContent = ""; }, 2500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    function fallback() { var t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); done(); } catch (e) { $("copyStatus").textContent = "ההעתקה נכשלה"; } t.remove(); }
+  });
+
+  update();
+  if (useList) fitShown();
+  window.schoolMap = { map: map, shown: function () { return shown; }, update: update };   // for checks
+})();
+</script>
+</body>
+</html>
