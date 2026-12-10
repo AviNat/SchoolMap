@@ -54,12 +54,15 @@
   /* "3010", "3010 - name" -> "3010" */
   function parseSpec(v) { var m = String(v == null ? "" : v).trim().match(/^[0-9A-Za-z]+/); return m ? m[0] : ""; }
 
-  /* schools that teach spec and equal the school on every key in keys.
-     -> { school, spec, matches: [{ school, grades }], self: grades or null, error } */
+  /* schools that teach spec and equal the school on every key in keys. A key the school has no value for
+     (e.g. סוג מוסד of a school without specializations) is not checked and is returned in skipped.
+     -> { school, spec, matches: [{ school, grades }], self: grades or null, skipped: [keys], error } */
   function find(ix, schoolCode, specCode, keys) {
     var school = ix.schools.get(Number(schoolCode)), spec = ix.specs.get(String(specCode));
     if (!school) return { error: "school" };
     if (!spec) return { error: "spec", school: school };
+    var skipped = keys.filter(function (k) { return !school[k]; });
+    keys = keys.filter(function (k) { return !!school[k]; });
     var self = null, matches = [];
     spec.m.forEach(function (m) {
       var s = ix.schools.get(m[0]);
@@ -68,7 +71,7 @@
       for (var i = 0; i < keys.length; i++) if ((s[keys[i]] || "") !== (school[keys[i]] || "")) return;
       matches.push({ school: s, grades: m[1] || "" });
     });
-    return { school: school, spec: spec, matches: matches, self: self };
+    return { school: school, spec: spec, matches: matches, self: self, skipped: skipped };
   }
 
   /* URL query <-> state: ?school=640086&spec=3010&match=g,p,k */

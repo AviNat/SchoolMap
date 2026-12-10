@@ -177,9 +177,12 @@ var GOVMAP_TOKEN = "";
     last = r;
     if (push) history.replaceState(null, "", "?" + Core.writeQuery({ school: code, spec: specCode, keys: keys }));
 
-    var label = keys.length ? "עם אותם " + Core.ATTRS.filter(function (a) { return keys.indexOf(a.key) >= 0; }).map(function (a) { return a.label; }).join(", ") : "בלי תנאי על מאפייני המוסד";
+    var names = function (ks) { return Core.ATTRS.filter(function (a) { return ks.indexOf(a.key) >= 0; }).map(function (a) { return a.label; }).join(", "); };
+    var used = keys.filter(function (k) { return r.skipped.indexOf(k) < 0; });
+    var label = used.length ? "עם אותם " + names(used) : "בלי תנאי על מאפייני המוסד";
     $("status").textContent = r.matches.length + " בתי ספר עם ההתמחות " + r.spec.n + " (" + ix.majorName(Core.major(r.spec.c)) + "), " + label +
-      (r.self == null ? " (המוסד שנבחר לא מלמד את ההתמחות)" : "");
+      (r.skipped.length ? ". " + names(r.skipped) + " של המוסד לא ידוע, ולכן לא נבדק" : "") +
+      (r.self == null ? ". המוסד שנבחר (באדום) לא מלמד את ההתמחות" : "");
     $("actions").hidden = false;
 
     var rows = r.matches.slice().sort(function (a, b) { return (a.school.c === code ? -1 : b.school.c === code ? 1 : 0) ||
@@ -195,7 +198,9 @@ var GOVMAP_TOKEN = "";
     if (r.self == null || pts.indexOf(r.school) < 0) pts = [r.school].concat(pts.filter(function (s) { return s !== r.school; }));
     var onMap = pts.filter(function (s) { return s.x != null; }), off = pts.filter(function (s) { return s.x == null; });
     $("missing").textContent = off.length ? "בלי מיקום, לא על המפה: " + off.map(function (s) { return s.c; }).join(", ") : "";
-    View.show(onMap.map(function (s) { return { s: s, sel: s.c === code }; }));
+    /* the chosen school last, so it is drawn on top of the others */
+    View.show(onMap.map(function (s) { return { s: s, sel: s.c === code }; })
+      .sort(function (a, b) { return (a.sel ? 1 : 0) - (b.sel ? 1 : 0); }));
   }
   function go(c) { var s = ix.schools.get(c); if (s && s.x != null) View.focus(s); }
   $("tableBox").addEventListener("click", function (e) { var tr = e.target.closest("[data-c]"); if (tr) go(Number(tr.getAttribute("data-c"))); });
@@ -216,9 +221,15 @@ var GOVMAP_TOKEN = "";
       saved = ""; el.placeholder = hint;
     });
   });
+  /* a choice from the list: some browsers send "change" only when the field is left - search at once */
   $("school").addEventListener("input", function () {
-    var s = ix.schools.get(Core.parseSchool($("school").value));
-    if (s || $("school").value) showCard(s);   // an empty field while choosing keeps the card
+    var v = $("school").value, s = ix.schools.get(Core.parseSchool(v));
+    if (s && v === schoolLabel(s)) { $("school").blur(); return; }   // blur -> change -> run
+    if (s || v) showCard(s);   // an empty field while choosing keeps the card
+  });
+  $("spec").addEventListener("input", function () {
+    var v = $("spec").value, sp = ix.specs.get(Core.parseSpec(v));
+    if (sp && v === specLabel(sp)) $("spec").blur();
   });
   $("match").addEventListener("change", function () { run(true); });
 
