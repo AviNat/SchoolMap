@@ -14,11 +14,11 @@
   ];
 
   /* the major (מגמה) is the first two digits of the specialization code.
-     MAJOR_NAMES: names of majors by code, e.g. { "30": "..." } - fill in when there is a list; a major without a
-     name is shown as "מגמה 30". */
+     Its name comes from the data (a "מגמה" / "שם מגמה" column in the specializations file) or from MAJOR_NAMES
+     here, e.g. { "30": "..." } - MAJOR_NAMES wins. A major without a name is shown as "מגמה 30", and in the
+     list of majors by its specializations. */
   var MAJOR_NAMES = {};
   function major(specCode) { return String(specCode).slice(0, 2); }
-  function majorName(m) { return MAJOR_NAMES[m] ? m + " – " + MAJOR_NAMES[m] : "מגמה " + m; }
 
   function index(data) {
     var schools = new Map(), specs = new Map(), bySchool = new Map(), majors = new Map();
@@ -35,7 +35,18 @@
     });
     /* majors in code order */
     majors = new Map(Array.from(majors.keys()).sort().map(function (k) { return [k, majors.get(k)]; }));
-    return { data: data, schools: schools, specs: specs, bySchool: bySchool, majors: majors };
+    var names = Object.assign({}, data.majors || {}, MAJOR_NAMES);
+    return {
+      data: data, schools: schools, specs: specs, bySchool: bySchool, majors: majors,
+      /* "17 – name" or "מגמה 17" */
+      majorName: function (m) { return names[m] ? m + " – " + names[m] : "מגמה " + m; },
+      /* for the list of majors: the name, or else the specializations, e.g. "17 – חשבונאות, ניהול משאבי אנוש" */
+      majorLabel: function (m) {
+        if (names[m]) return m + " – " + names[m];
+        var t = (majors.get(m) || []).map(function (sp) { return sp.n; }).join(", ");
+        return m + " – " + (t.length > 70 ? t.slice(0, 68) + "…" : t);
+      }
+    };
   }
 
   /* "640086", "640086 - name" or a number -> 640086 (0 if none) */
@@ -81,7 +92,7 @@
     return q.toString();
   }
 
-  var api = { ATTRS: ATTRS, MAJOR_NAMES: MAJOR_NAMES, major: major, majorName: majorName, index: index, find: find, parseSchool: parseSchool, parseSpec: parseSpec,
+  var api = { ATTRS: ATTRS, MAJOR_NAMES: MAJOR_NAMES, major: major, index: index, find: find, parseSchool: parseSchool, parseSpec: parseSpec,
     readQuery: readQuery, writeQuery: writeQuery };
   if (typeof module === "object" && module.exports) module.exports = api; else root.SpecsCore = api;
 })(this);

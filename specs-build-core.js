@@ -161,7 +161,7 @@
       schools.set(c, s);
     });
 
-    var specs = new Map(), seenPair = new Set(), differs = new Set();
+    var specs = new Map(), seenPair = new Set(), differs = new Set(), majorNames = {};
     rowsOfYear.forEach(function (r) {
       var c = code(r["סמל מוסד"]), sc = String(r["קוד ההתמחות"]).trim();
       if (!c || !sc) { report.push("קובץ ההתמחויות: שורה בלי סמל מוסד או בלי קוד התמחות (" + r["שם מוסד"] + ")"); return; }
@@ -182,6 +182,9 @@
       });
       if (r["סוג מוסד"]) s.k = r["סוג מוסד"];
       if (!s.n) s.n = r["שם מוסד"];
+      /* the major's name, if the file has a "שם מגמה" or "מגמה" column (a number there is a code, not a name) */
+      var mjName = String(r["שם מגמה"] || r["מגמה"] || "").trim();
+      if (mjName && !/^\d+$/.test(mjName) && !majorNames[sc.slice(0, 2)]) majorNames[sc.slice(0, 2)] = mjName;
       if (!specs.has(sc)) specs.set(sc, { c: sc, n: r["ההתמחות"], m: [] });
       var spec = specs.get(sc);
       if (!spec.n) spec.n = r["ההתמחות"];
@@ -203,6 +206,7 @@
     var out = {
       built: today || new Date().toISOString().slice(0, 10),
       year: year,
+      majors: majorNames,
       schools: Array.from(schools.values()).sort(function (a, b) { return a.c - b.c; }).map(function (s) {
         var o = {};
         Object.keys(s).forEach(function (k) { if (k[0] !== "_" && s[k] !== "" && s[k] != null) o[k] = s[k]; });
@@ -224,6 +228,7 @@
     return "/* generated from the Excel files on " + out.built + " - do not edit */\n" +
       "window.SPECS_DATA = {\n" +
       '"built": ' + JSON.stringify(out.built) + ', "year": ' + JSON.stringify(out.year) + ",\n" +
+      '"majors": ' + JSON.stringify(out.majors || {}) + ",\n" +
       '"schools": [\n' + out.schools.map(function (s) { return JSON.stringify(s); }).join(",\n") + "\n],\n" +
       '"specs": [\n' + out.specs.map(function (s) { return JSON.stringify(s); }).join(",\n") + "\n]\n};\n";
   }
