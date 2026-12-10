@@ -73,6 +73,7 @@
     <input type="text" id="spec" list="specList" autocomplete="off" placeholder="קוד התמחות או חלק מהשם">
     <datalist id="specList"></datalist>
     <div class="hint">אפשר גם ללחוץ על התמחות ברשימת ההתמחויות של המוסד.</div>
+    <div class="row"><button type="button" id="clear">ניקוי מוסד, מגמה והתמחות</button></div>
   </section>
 
   <section>
@@ -164,6 +165,14 @@ var GOVMAP_TOKEN = "";
 
   /* ---- search */
   var last = null;
+  function setQuery(q) { history.replaceState(null, "", q ? "?" + q : location.pathname); }
+
+  /* the clear button: school, major and specialization; the attribute boxes stay as they are */
+  $("clear").addEventListener("click", function () {
+    $("school").value = ""; $("spec").value = ""; $("major").value = "";
+    fillSpecs(); setQuery(""); run(false);
+    $("school").focus();
+  });
   function run(push) {
     var code = Core.parseSchool($("school").value), specCode = Core.parseSpec($("spec").value), keys = keysOn();
     var school = ix.schools.get(code);
@@ -178,7 +187,7 @@ var GOVMAP_TOKEN = "";
     if (r.error === "school") { $("status").innerHTML = '<span class="err">סמל המוסד ' + code + " לא נמצא</span>"; View.show([]); return; }
     if (r.error === "spec") { $("status").innerHTML = '<span class="err">קוד ההתמחות ' + esc(specCode) + " לא נמצא</span>"; View.show([]); return; }
     last = r;
-    if (push) history.replaceState(null, "", "?" + Core.writeQuery({ school: code, spec: specCode, keys: keys }));
+    if (push) setQuery(Core.writeQuery({ school: code, spec: specCode, keys: keys }));
 
     var names = function (ks) { return Core.ATTRS.filter(function (a) { return ks.indexOf(a.key) >= 0; }).map(function (a) { return a.label; }).join(", "); };
     var used = keys.filter(function (k) { return r.skipped.indexOf(k) < 0; });
