@@ -10,7 +10,8 @@
     { key: "k", label: "סוג מוסד", on: true },
     { key: "s", label: "מעמד", on: false },
     { key: "h", label: "שלב", on: false },
-    { key: "d", label: "מחוז", on: false }
+    { key: "d", label: "מחוז", on: false },
+    { key: "r", label: "רשות", on: false }
   ];
 
   /* the major (מגמה) is the first two digits of the specialization code.

@@ -144,13 +144,13 @@
 
     /* schools: from the locations file, then from the specializations file */
     var schools = new Map();
-    function blank(c) { return { c: c, n: "", t: "", d: "", g: "", p: "", k: "", s: "", h: "", ty: "" }; }
+    function blank(c) { return { c: c, n: "", t: "", r: "", d: "", g: "", p: "", k: "", s: "", h: "", ty: "" }; }
     locRows.forEach(function (r) {
       var c = code(r["סמל מוסד"]);
       if (!c) { report.push("קובץ המיקומים: שורה בלי סמל מוסד (" + r["שם"] + ")"); return; }
       if (schools.has(c)) { report.push("קובץ המיקומים: המוסד " + c + " מופיע פעמיים - נלקחה השורה הראשונה"); return; }
       var s = Object.assign(blank(c), {
-        n: r["שם"], t: r["יישוב"] || "", d: r["מחוז"] || "", g: r["מגזר"] || "", p: r["פיקוח"] || "",
+        n: r["שם"], t: r["יישוב"] || "", r: r["רשות"] || "", d: r["מחוז"] || "", g: r["מגזר"] || "", p: r["פיקוח"] || "",
         s: r["מעמד"] || "", h: r["שלב"] || "", ty: r["סוג"] || ""
       });
       var lat = Number(r["קו רוחב"]), lng = Number(r["קו אורך"]);

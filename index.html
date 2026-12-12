@@ -260,7 +260,7 @@ var GOVMAP_TOKEN = "";
   });
 
   /* ---- maps: govmap (with a token) or Leaflet. Both offer init() -> Promise, show(points), focus(school) */
-  function bubbleRows(s) { return [["סמל מוסד", s.c], ["מגזר", s.g || "-"], ["פיקוח", s.p || "-"]]; }
+  function bubbleRows(s) { return [["סמל מוסד", s.c], ["רשות", s.r || "-"], ["מגזר", s.g || "-"], ["פיקוח", s.p || "-"]]; }
   function tipText(s) { return s.n + " · " + bubbleRows(s).map(function (r) { return r[0] + ": " + r[1]; }).join(" · "); }
   function tipHTML(s) { return "<b>" + esc(s.n) + "</b><br>" + bubbleRows(s).map(function (r) { return r[0] + ": " + esc(r[1]); }).join("<br>"); }
 
@@ -317,7 +317,7 @@ var GOVMAP_TOKEN = "";
         data: {
           tooltips: pts.map(function (p) { return tipText(p.s); }),
           headers: pts.map(function (p) { return p.s.n; }),
-          bubbleHTML: "<div dir='rtl' style='text-align:right'>סמל מוסד: {0}<br>מגזר: {1}<br>פיקוח: {2}</div>",
+          bubbleHTML: "<div dir='rtl' style='text-align:right'>סמל מוסד: {0}<br>רשות: {1}<br>מגזר: {2}<br>פיקוח: {3}</div>",
           bubbleHTMLParameters: pts.map(function (p) { return bubbleRows(p.s).map(function (r) { return esc(r[1]); }); })
         }
       });
