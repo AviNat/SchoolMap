@@ -1,4 +1,4 @@
-// Builds schools-data.js for school-map.html from the Ministry of Education's open data
+// Builds schools-data.js (window.SCHOOLS, window.OTHER_CODES) from the Ministry of Education's open data
 // (data.gov.il, dataset "mosdot_edu", the table of educational institutions).
 // Run: node build-data.mjs   (Node 18+; needs internet). Run it again to refresh the data.
 //

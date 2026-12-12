@@ -49,6 +49,8 @@
     color: var(--muted); background: #eef2f5; z-index: 500; }
   .leaflet-popup-content { direction: rtl; text-align: right; font: 13px/1.5 Arial, Helvetica, sans-serif; }
   .leaflet-popup-content b { color: var(--accent); }
+  .leaflet-tooltip { direction: rtl; text-align: right; font: 13px/1.45 Arial, Helvetica, sans-serif; }
+  .leaflet-tooltip b { color: var(--accent); }
   @media (max-width: 760px) { body { flex-direction: column; } #side { width: 100%; height: auto; max-height: 55%; border-left: 0; border-bottom: 1px solid var(--line); } }
 </style>
 </head>
@@ -259,6 +261,8 @@ var GOVMAP_TOKEN = "";
 
   /* ---- maps: govmap (with a token) or Leaflet. Both offer init() -> Promise, show(points), focus(school) */
   function bubbleRows(s) { return [["סמל מוסד", s.c], ["מגזר", s.g || "-"], ["פיקוח", s.p || "-"]]; }
+  function tipText(s) { return s.n + " · " + bubbleRows(s).map(function (r) { return r[0] + ": " + r[1]; }).join(" · "); }
+  function tipHTML(s) { return "<b>" + esc(s.n) + "</b><br>" + bubbleRows(s).map(function (r) { return r[0] + ": " + esc(r[1]); }).join("<br>"); }
 
   var LeafletMap = {
     init: function () {
@@ -274,8 +278,8 @@ var GOVMAP_TOKEN = "";
         var s = p.s;
         var m = L.circleMarker([s.lat, s.lng], { radius: p.sel ? 9 : 6, weight: 1.5, color: "#fff",
           fillColor: p.sel ? "#d32f2f" : "#1565c0", fillOpacity: 0.95 })
-          .bindTooltip(s.n, { direction: "top" })
-          .bindPopup("<b>" + esc(s.n) + "</b><br>" + bubbleRows(s).map(function (r) { return r[0] + ": " + esc(r[1]); }).join("<br>"));
+          .bindTooltip(tipHTML(s), { direction: "top" })
+          .bindPopup(tipHTML(s));
         m.addTo(self.layer); self.markers[s.c] = m;
       });
       if (pts.length === 1) this.map.setView([pts[0].s.lat, pts[0].s.lng], 13);
@@ -311,7 +315,7 @@ var GOVMAP_TOKEN = "";
         symbols: pts.map(function (p) { return GovMap.icon(p.sel ? "dot-red.svg" : "dot-blue.svg"); }),
         clearExisting: true,
         data: {
-          tooltips: pts.map(function (p) { return p.s.n; }),
+          tooltips: pts.map(function (p) { return tipText(p.s); }),
           headers: pts.map(function (p) { return p.s.n; }),
           bubbleHTML: "<div dir='rtl' style='text-align:right'>סמל מוסד: {0}<br>מגזר: {1}<br>פיקוח: {2}</div>",
           bubbleHTMLParameters: pts.map(function (p) { return bubbleRows(p.s).map(function (r) { return esc(r[1]); }); })
