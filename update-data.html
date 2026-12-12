@@ -111,14 +111,37 @@
     }).then(function () { $("build").disabled = false; });
   });
 
+  /* the file saved last time is kept in IndexedDB: the next "save as" opens in its folder.
+     (the picker's own "id" memory is not kept for a page opened from a local file) */
+  function store(h) {
+    return new Promise(function (resolve) {
+      try {
+        var req = indexedDB.open("schoolmap-update-data", 1);
+        req.onupgradeneeded = function () { req.result.createObjectStore("handles"); };
+        req.onerror = function () { resolve(null); };
+        req.onsuccess = function () {
+          try {
+            var st = req.result.transaction("handles", h ? "readwrite" : "readonly").objectStore("handles");
+            var r = h ? st.put(h, "specs-data") : st.get("specs-data");
+            r.onsuccess = function () { resolve(h || r.result || null); };
+            r.onerror = function () { resolve(null); };
+          } catch (e) { resolve(null); }
+        };
+      } catch (e) { resolve(null); }
+    });
+  }
+  var lastFile = null;
+  if (window.showSaveFilePicker) store().then(function (h) { lastFile = h; });
+
   /* save: a "save as" dialog where the browser has one (Chrome, Edge), otherwise a download */
   $("save").addEventListener("click", function () {
     if (!text) return;
     var blob = new Blob([text], { type: "text/javascript;charset=utf-8" });
     if (window.showSaveFilePicker) {
-      /* id: the browser reopens the folder last used with this id, so the site folder is chosen only once */
-      window.showSaveFilePicker({ id: "schoolmap-specs-data", suggestedName: "specs-data.js", types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }] })
-        .then(function (h) { return h.createWritable().then(function (w) { return w.write(blob).then(function () { return w.close(); }); }); })
+      var opts = { id: "schoolmap-specs-data", suggestedName: "specs-data.js", types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }] };
+      if (lastFile) opts.startIn = lastFile;
+      window.showSaveFilePicker(opts)
+        .then(function (h) { lastFile = h; store(h); return h.createWritable().then(function (w) { return w.write(blob).then(function () { return w.close(); }); }); })
         .then(function () { $("saveMsg").textContent = "נשמר."; }, function (e) { if (e.name !== "AbortError") download(blob); });
     } else download(blob);
   });
