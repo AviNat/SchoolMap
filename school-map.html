@@ -40,6 +40,7 @@
   #list div:hover, #list div:focus { background: #eaf2fb; outline: none; }
   #list small { color: var(--muted); }
   .leaflet-popup-content { direction: rtl; text-align: right; font: 13px/1.5 Arial, Helvetica, sans-serif; margin: 10px 12px; }
+  .leaflet-tooltip { direction: rtl; text-align: right; font: 13px/1.45 Arial, Helvetica, sans-serif; }
   .leaflet-popup-content b.t { font-size: 14px; color: var(--accent); }
   .leaflet-popup-content table { border-collapse: collapse; margin-top: 4px; }
   .leaflet-popup-content td { padding: 1px 0 1px 8px; vertical-align: top; }
@@ -189,6 +190,10 @@
       .map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>" +
       '<a href="https://www.google.com/maps?q=' + s.lat + "," + s.lng + '" target="_blank" rel="noopener">פתיחה ב-Google Maps</a>';
   }
+  function tip(s) {
+    return '<b>' + esc(s.n) + "</b><br>סמל מוסד: <bdi>" + s.c + "</bdi>" +
+      (s.g ? "<br>מגזר: " + esc(s.g) : "") + (s.p ? "<br>פיקוח: " + esc(s.p) : "");
+  }
   function colorOf(s, key, colors) { return key ? colors[key === "h" ? STAGE[s.h] : s[key] || "(ללא)"] : PALETTE[0]; }
 
   function update() {
@@ -217,7 +222,7 @@
     layer.clearLayers(); markers = {};
     shown.forEach(function (s) {
       var m = L.circleMarker([s.lat, s.lng], { radius: codes ? 7 : 5, weight: 1, color: "#fff", fillColor: colorOf(s, key, colors), fillOpacity: 0.9 })
-        .bindPopup(popup(s)).bindTooltip(s.n, { direction: "top" });
+        .bindPopup(popup(s)).bindTooltip(tip(s), { direction: "top" });
       m.addTo(layer); markers[s.c] = m;
     });
 
