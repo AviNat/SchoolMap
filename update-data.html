@@ -116,7 +116,8 @@
     if (!text) return;
     var blob = new Blob([text], { type: "text/javascript;charset=utf-8" });
     if (window.showSaveFilePicker) {
-      window.showSaveFilePicker({ suggestedName: "specs-data.js", types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }] })
+      /* id: the browser reopens the folder last used with this id, so the site folder is chosen only once */
+      window.showSaveFilePicker({ id: "schoolmap-specs-data", suggestedName: "specs-data.js", types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }] })
         .then(function (h) { return h.createWritable().then(function (w) { return w.write(blob).then(function () { return w.close(); }); }); })
         .then(function () { $("saveMsg").textContent = "נשמר."; }, function (e) { if (e.name !== "AbortError") download(blob); });
     } else download(blob);
