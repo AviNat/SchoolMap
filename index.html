@@ -51,15 +51,49 @@
   .leaflet-popup-content b { color: var(--accent); }
   .leaflet-tooltip { direction: rtl; text-align: right; font: 13px/1.45 Arial, Helvetica, sans-serif; }
   .leaflet-tooltip b { color: var(--accent); }
+  .titleRow { display: flex; align-items: center; gap: 8px; }
+  button.help { flex: none; width: 26px; height: 26px; padding: 0; border-radius: 50%; font-weight: bold; font-size: 15px;
+    color: var(--accent); border-color: var(--accent); margin-inline-start: auto; }
+  #help { max-width: min(560px, 92vw); max-height: 85vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 18px; color: var(--fg); line-height: 1.55; }
+  #help::backdrop { background: rgba(0, 0, 0, .35); }
+  #help h2 { font-size: 17px; color: var(--accent); }
+  #help h3 { font-size: 14px; margin: 12px 0 4px; }
+  #help ol { margin: 4px 0; padding-inline-start: 20px; }
+  #help p { margin: 4px 0; }
   @media (max-width: 760px) { body { flex-direction: column; } #side { width: 100%; height: auto; max-height: 55%; border-left: 0; border-bottom: 1px solid var(--line); } }
 </style>
 </head>
 <body>
 <aside id="side">
   <div>
-    <h1>בתי ספר לפי התמחות</h1>
+    <div class="titleRow">
+      <h1>בתי ספר לפי התמחות</h1>
+      <button type="button" id="helpBtn" class="help" aria-haspopup="dialog" title="עזרה: איך משתמשים באתר">?</button>
+    </div>
     <div class="src" id="src"></div>
   </div>
+
+  <dialog id="help" aria-labelledby="helpTitle">
+    <h2 id="helpTitle">איך משתמשים באתר</h2>
+    <ol>
+      <li><b>מוסד</b>: מקלידים סמל מוסד או חלק מהשם. מופיעים מאפייני המוסד וההתמחויות שהוא מלמד.</li>
+      <li><b>מגמה והתמחות</b>: בוחרים מהרשימות, או לוחצים על התמחות בכרטיס המוסד.</li>
+      <li><b>התוצאה</b>: בתי הספר שמלמדים את ההתמחות, בטבלה ועל המפה. המוסד שנבחר מסומן באדום.
+        לחיצה על שורה בטבלה מקרבת אליו את המפה. בלי מוסד מוצגים כל בתי הספר עם ההתמחות.</li>
+    </ol>
+    <h3>הסינון: "אותם מאפיינים כמו המוסד"</h3>
+    <p>מוצגים רק בתי ספר ששווים למוסד שנבחר בכל מאפיין מסומן: מגזר, פיקוח, סוג מוסד, רשות ועוד.
+      ברירת המחדל: מגזר, פיקוח וסוג מוסד.</p>
+    <h3>למה לסנן</h3>
+    <p>כשהביקוש למגמה נמוך יחסית, אפשר לתת לה מענה באזור גאוגרפי מסוים: תלמידי האזור יבחרו בבית הספר שבו יש את המגמה.
+      אם המגמה תיפתח בכמה בתי ספר באזור תהיה תחרות, והמגמות יהיו קטנות. לכן כדאי לבדוק אילו בתי ספר קרובים כבר מלמדים אותה.
+      מגזרים שונים צריכים לקבל מענה בנפרד, ולכן ברירת המחדל משווה לפי מגזר.</p>
+    <p>כשהמגמה נשענת על משאב חיצוני, למשל שירותי חירום, המשאב משרת את כל המגזרים.
+      במקרה כזה מורידים את הסימון מ"מגזר" ורואים את כל בתי הספר באזור.</p>
+    <p class="src">"העתקת קישור לחיפוש" שומרת את הבחירה, כולל הסינון, כדי לשלוח אותה לאחרים.</p>
+    <div class="row"><button type="button" id="helpClose">סגירה</button></div>
+  </dialog>
 
   <section>
     <h2><label for="school">מוסד</label></h2>
@@ -116,6 +150,11 @@ var GOVMAP_TOKEN = "";
   var ix = Core.index(DATA);
   $("src").textContent = "שנת הנתונים " + (DATA.year || "?") + " · עודכן " + DATA.built + " · " +
     DATA.schools.length.toLocaleString("he-IL") + " מוסדות · " + DATA.specs.length + " התמחויות";
+
+  /* ---- help */
+  $("helpBtn").addEventListener("click", function () { $("help").showModal(); $("helpClose").focus(); });
+  $("helpClose").addEventListener("click", function () { $("help").close(); });
+  $("help").addEventListener("click", function (e) { if (e.target === $("help")) $("help").close(); });   // a click outside the box
 
   /* ---- lists to choose from */
   var schoolLabel = function (s) { return s.c + " – " + s.n + (s.t ? " (" + s.t + ")" : ""); };
