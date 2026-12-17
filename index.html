@@ -78,7 +78,8 @@
     <h2 id="helpTitle">איך משתמשים באתר</h2>
     <ol>
       <li><b>מוסד</b>: מקלידים סמל מוסד או חלק מהשם. מופיעים מאפייני המוסד וההתמחויות שהוא מלמד.</li>
-      <li><b>מגמה והתמחות</b>: בוחרים מהרשימות, או לוחצים על התמחות בכרטיס המוסד.</li>
+      <li><b>מגמה והתמחות</b>: בוחרים מהרשימות, או לוחצים על התמחות בכרטיס המוסד.
+        במגמה שאין לה התמחויות (למשל 94 כימיה, 95 פיזיקה, 96 ביולוגיה) בוחרים רק את המגמה, והחיפוש מתחיל מיד.</li>
       <li><b>התוצאה</b>: בתי הספר שמלמדים את ההתמחות, בטבלה ועל המפה. המוסד שנבחר מסומן באדום.
         לחיצה על שורה בטבלה מקרבת אליו את המפה. בלי מוסד מוצגים כל בתי הספר עם ההתמחות.</li>
     </ol>
@@ -169,11 +170,20 @@ var GOVMAP_TOKEN = "";
     $("specList").innerHTML = list.map(function (sp) { return '<option value="' + esc(specLabel(sp)) + '">'; }).join("");
   }
   fillSpecs();
+  /* a major without specializations (two-digit code, e.g. 94): no specialization to choose - the search is by
+     the major itself, so the field shows it and is locked */
+  var SPEC_HINT = $("spec").placeholder;
+  function syncSpec() {
+    var w = ix.wholeMajor($("major").value);
+    if (w) $("spec").value = specLabel(w);
+    $("spec").disabled = !!w;
+    $("spec").placeholder = w ? "למגמה הזו אין התמחויות" : SPEC_HINT;
+  }
   $("major").addEventListener("change", function () {
-    var cur = Core.parseSpec($("spec").value);
-    if (cur && $("major").value && Core.major(cur) !== $("major").value) $("spec").value = "";
-    fillSpecs();
-    if (!$("spec").value) run(true);
+    var cur = Core.parseSpec($("spec").value), wasWhole = $("spec").disabled;
+    if (cur && (wasWhole || $("major").value && Core.major(cur) !== $("major").value)) $("spec").value = "";
+    fillSpecs(); syncSpec();
+    if (!$("spec").value || $("spec").disabled) run(true);
   });
 
   $("match").innerHTML = Core.ATTRS.map(function (a) {
@@ -194,9 +204,11 @@ var GOVMAP_TOKEN = "";
       '<div class="attrs">' + [school.g, school.p, school.k].filter(Boolean).map(esc).join(" · ") + "</div>" +
       (specs.length ? '<div class="chips">' + specs.slice().sort(function (a, b) { return a.c < b.c ? -1 : a.c > b.c ? 1 : 0; })
         .map(function (sp, i, all) {
-          var mj = Core.major(sp.c), head = i === 0 || Core.major(all[i - 1].c) !== mj;
-          return (head ? '<span class="mj">' + esc(ix.majorName(mj)) + ":</span>" : "") +
-            '<button type="button" data-spec="' + esc(sp.c) + '"' + (sp.c === cur ? ' class="on"' : "") + ' title="' + esc(sp.c) + '">' + esc(sp.n) + "</button>";
+          var mj = Core.major(sp.c), head = i === 0 || Core.major(all[i - 1].c) !== mj, whole = ix.wholeMajor(mj) === sp;
+          /* a major without specializations: one button with the major's name, no heading */
+          return (head && !whole ? '<span class="mj">' + esc(ix.majorName(mj)) + ":</span>" : "") +
+            '<button type="button" data-spec="' + esc(sp.c) + '"' + (sp.c === cur ? ' class="on"' : "") + ' title="' + esc(sp.c) + '">' +
+            esc(whole ? ix.majorName(mj) : sp.n) + "</button>";
         }).join("") + "</div>" : '<div class="attrs">אין התמחויות רשומות למוסד הזה</div>') + "</div>";
   }
   $("schoolCard").addEventListener("click", function (e) {
@@ -211,13 +223,14 @@ var GOVMAP_TOKEN = "";
   /* the clear button: school, major and specialization; the attribute boxes stay as they are */
   $("clear").addEventListener("click", function () {
     $("school").value = ""; $("spec").value = ""; $("major").value = "";
-    fillSpecs(); setQuery(""); run(false);
+    fillSpecs(); syncSpec(); setQuery(""); run(false);
     $("school").focus();
   });
   function run(push) {
     var code = Core.parseSchool($("school").value), specCode = Core.parseSpec($("spec").value), keys = keysOn();
     var school = ix.schools.get(code);
     if (ix.specs.has(specCode) && $("major").value !== Core.major(specCode)) { $("major").value = Core.major(specCode); fillSpecs(); }
+    syncSpec();
     showCard(school);
     $("actions").hidden = true; $("tableBox").innerHTML = ""; $("missing").textContent = ""; last = null;
     /* without a school the attributes are not used */
@@ -233,9 +246,10 @@ var GOVMAP_TOKEN = "";
     var names = function (ks) { return Core.ATTRS.filter(function (a) { return ks.indexOf(a.key) >= 0; }).map(function (a) { return a.label; }).join(", "); };
     var used = keys.filter(function (k) { return r.skipped.indexOf(k) < 0; });
     var label = !code ? "כל בתי הספר (לא נבחר מוסד)" : used.length ? "עם אותם " + names(used) : "בלי תנאי על מאפייני המוסד";
-    $("status").textContent = r.matches.length + " בתי ספר עם ההתמחות " + r.spec.n + " (" + ix.majorName(Core.major(r.spec.c)) + "), " + label +
+    var what = ix.wholeMajor(r.spec.c) ? "המגמה " + ix.majorName(r.spec.c) : "ההתמחות " + r.spec.n + " (" + ix.majorName(Core.major(r.spec.c)) + ")";
+    $("status").textContent = r.matches.length + " בתי ספר עם " + what + ", " + label +
       (r.skipped.length ? ". " + names(r.skipped) + " של המוסד לא ידוע, ולכן לא נבדק" : "") +
-      (code && r.self == null ? ". המוסד שנבחר (באדום) לא מלמד את ההתמחות" : "");
+      (code && r.self == null ? ". המוסד שנבחר (באדום) לא מלמד את " + (ix.wholeMajor(r.spec.c) ? "המגמה" : "ההתמחות") : "");
     $("actions").hidden = false;
 
     var rows = r.matches.slice().sort(function (a, b) { return (a.school.c === code ? -1 : b.school.c === code ? 1 : 0) ||

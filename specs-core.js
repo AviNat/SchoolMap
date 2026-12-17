@@ -37,8 +37,15 @@
     /* majors in code order */
     majors = new Map(Array.from(majors.keys()).sort().map(function (k) { return [k, majors.get(k)]; }));
     var names = Object.assign({}, data.majors || {}, MAJOR_NAMES);
+    /* a major without specializations (e.g. 94 כימיה, 95 פיזיקה, 96 ביולוגיה): its code has only two digits,
+       so the major itself is the one "specialization" to search by. Its name is the major's name. */
+    function wholeMajor(m) {
+      var l = majors.get(String(m)) || [];
+      return l.length === 1 && String(l[0].c) === String(m) ? l[0] : null;
+    }
+    majors.forEach(function (l, m) { if (!names[m] && wholeMajor(m)) names[m] = wholeMajor(m).n; });
     return {
-      data: data, schools: schools, specs: specs, bySchool: bySchool, majors: majors,
+      data: data, schools: schools, specs: specs, bySchool: bySchool, majors: majors, wholeMajor: wholeMajor,
       /* "17 – name" or "מגמה 17" */
       majorName: function (m) { return names[m] ? m + " – " + names[m] : "מגמה " + m; },
       /* for the list of majors: the name, or else the specializations, e.g. "17 – חשבונאות, ניהול משאבי אנוש" */
