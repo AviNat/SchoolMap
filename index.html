@@ -42,6 +42,10 @@
   tbody tr { cursor: pointer; }
   tbody tr:hover, tbody tr:focus { background: #eaf2fb; outline: none; }
   tr.self td:first-child { border-right: 3px solid var(--sel); }
+  /* a school without a location: not on the map */
+  tr.nomap { background: #fff3cd; color: #7a4f00; cursor: default; }
+  tr.nomap:hover, tr.nomap:focus { background: #ffe8a3; }
+  .nomapTag { font-size: 11px; font-weight: bold; white-space: nowrap; }
   td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   #tableBox { max-height: 360px; overflow: auto; }
   .missing { color: var(--warn); font-size: 13px; }
@@ -201,6 +205,7 @@ var GOVMAP_TOKEN = "";
     if (!school) { $("schoolCard").innerHTML = ""; return; }
     var specs = ix.bySchool.get(school.c) || [], cur = Core.parseSpec($("spec").value);
     $("schoolCard").innerHTML = '<div class="card"><b>' + esc(school.n) + "</b> · " + esc(school.t || "") +
+      (school.x == null ? ' <span class="nomapTag" style="color:#7a4f00;background:#fff3cd;padding:0 4px;border-radius:4px">(אין מיקום, לא על המפה)</span>' : "") +
       '<div class="attrs">' + [school.g, school.p, school.k].filter(Boolean).map(esc).join(" · ") + "</div>" +
       (specs.length ? '<div class="chips">' + specs.slice().sort(function (a, b) { return a.c < b.c ? -1 : a.c > b.c ? 1 : 0; })
         .map(function (sp, i, all) {
@@ -256,15 +261,18 @@ var GOVMAP_TOKEN = "";
       (a.school.t || "").localeCompare(b.school.t || "", "he") || a.school.n.localeCompare(b.school.n, "he"); });
     $("tableBox").innerHTML = rows.length ? "<table><thead><tr><th>מוסד</th><th>יישוב</th><th>סמל</th><th>כיתות</th></tr></thead><tbody>" +
       rows.map(function (m) {
-        return '<tr tabindex="0" data-c="' + m.school.c + '"' + (m.school.c === code ? ' class="self"' : "") + "><td>" + esc(m.school.n) +
-          "</td><td>" + esc(m.school.t || "") + '</td><td class="num">' + m.school.c + '</td><td class="num">' + esc(m.grades) + "</td></tr>";
+        var cls = [m.school.c === code ? "self" : "", m.school.x == null ? "nomap" : ""].filter(Boolean).join(" ");
+        return '<tr tabindex="0" data-c="' + m.school.c + '"' + (cls ? ' class="' + cls + '"' : "") +
+          (m.school.x == null ? ' title="אין מיקום למוסד הזה, ולכן הוא לא מוצג על המפה"' : "") + "><td>" + esc(m.school.n) +
+          (m.school.x == null ? ' <span class="nomapTag">(לא על המפה)</span>' : "") + "</td><td>" + esc(m.school.t || "") + '</td><td class="num">' + m.school.c + '</td><td class="num">' + esc(m.grades) + "</td></tr>";
       }).join("") + "</tbody></table>" : "";
 
     /* the map: the matches, and the chosen school even if it does not teach the specialization */
     var pts = r.matches.map(function (m) { return m.school; });
     if (r.school && (r.self == null || pts.indexOf(r.school) < 0)) pts = [r.school].concat(pts.filter(function (s) { return s !== r.school; }));
     var onMap = pts.filter(function (s) { return s.x != null; }), off = pts.filter(function (s) { return s.x == null; });
-    $("missing").textContent = off.length ? "בלי מיקום, לא על המפה: " + off.map(function (s) { return s.c; }).join(", ") : "";
+    $("missing").textContent = off.length ? (off.length === 1 ? "מוסד אחד בלי מיקום, ולכן לא על המפה (מסומן בצהוב בטבלה): "
+      : off.length + " מוסדות בלי מיקום, ולכן לא על המפה (מסומנים בצהוב בטבלה): ") + off.map(function (s) { return s.c; }).join(", ") : "";
     /* the chosen school last, so it is drawn on top of the others */
     View.show(onMap.map(function (s) { return { s: s, sel: s.c === code }; })
       .sort(function (a, b) { return (a.sel ? 1 : 0) - (b.sel ? 1 : 0); }));
